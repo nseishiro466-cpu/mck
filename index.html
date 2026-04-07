@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaMate - Góc Tỏa Sáng</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        :root { --space-dark: #020617; --nova-blue: #38bdf8; --nova-purple: #818cf8; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--space-dark); color: #f1f5f9; overflow-x: hidden; scroll-behavior: smooth; }
+        .universe-bg { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%); }
+        .star { position: absolute; background: white; border-radius: 50%; pointer-events: none; }
+        .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .gradient-text { background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .btn-nova { background: linear-gradient(135deg, #0ea5e9, #6366f1); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .btn-nova:hover { box-shadow: 0 0 20px rgba(99, 102, 241, 0.5); transform: translateY(-2px); }
+        .post-card { transition: all 0.3s ease; }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .tab-active { color: #38bdf8; border-color: rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.08); }
+        .avatar-option { cursor: pointer; transition: all 0.2s; border: 2px solid transparent; }
+        .avatar-option.selected { border-color: #38bdf8; transform: scale(1.1); box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+    </style>
+</head>
+<body class="pb-20">
+
+    <div class="universe-bg" id="universe"></div>
+
+    <header class="fixed top-0 w-full z-50 glass border-b border-white/5">
+        <div class="container mx-auto px-6 h-20 flex justify-between items-center">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">
+                <div class="w-10 h-10 bg-gradient-to-br from-sky-400 to-indigo-500 rounded-xl flex items-center justify-center">
+                    <i class="fas fa-star text-white text-lg"></i>
+                </div>
+                <h1 class="text-xl font-black tracking-tighter gradient-text italic">GÓC TỎA SÁNG</h1>
+            </div>
+            <div id="auth-area" class="flex items-center gap-4 text-white"></div>
+        </div>
+    </header>
+
+    <main class="pt-32 container mx-auto px-6 max-w-4xl">
+        <div class="text-center mb-16">
+            <h2 class="text-4xl md:text-6xl font-black italic tracking-tighter gradient-text mb-4 uppercase">Góc Tỏa Sáng</h2>
+            <p class="text-gray-500 text-[10px] font-bold uppercase tracking-[0.4em]">Đã tối ưu hệ thống thả tim & lưu trữ</p>
+        </div>
+
+        <div class="flex justify-between items-center mb-10 sticky top-24 z-40 bg-slate-950/50 backdrop-blur-md py-4 rounded-3xl px-4 border border-white/5">
+            <div class="flex gap-2">
+                <button id="filter-new" onclick="setFilter('new')" class="px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest tab-active">Mới nhất</button>
+                <button id="filter-trending" onclick="setFilter('trending')" class="px-5 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-500">Xu hướng</button>
+            </div>
+            <button onclick="handleCreatePostClick()" class="btn-nova px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-lg">Đăng bài</button>
+        </div>
+
+        <div id="posts-feed" class="space-y-12"></div>
+    </main>
+
+    <div id="post-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 hidden p-6 backdrop-blur-xl">
+        <div class="glass p-8 rounded-[2.5rem] w-full max-w-2xl border-white/10 animate-fade-in">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-black italic tracking-tighter gradient-text">TÍN HIỆU MỚI</h3>
+                <button onclick="closeModal('post-modal')" class="text-gray-500 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="space-y-4">
+                <input id="post-title" type="text" placeholder="Tiêu đề..." class="w-full glass bg-white/5 border-white/10 rounded-xl p-4 outline-none focus:border-sky-500 text-white font-bold">
+                <input id="post-image" type="text" placeholder="Link ảnh..." class="w-full glass bg-white/5 border-white/10 rounded-xl p-4 outline-none focus:border-sky-500 text-white text-sm">
+                <textarea id="post-content" rows="5" placeholder="Nội dung..." class="w-full glass bg-white/5 border-white/10 rounded-2xl p-5 outline-none focus:border-sky-500 text-white text-sm resize-none"></textarea>
+                <button onclick="submitPost()" class="btn-nova w-full py-4 rounded-xl font-black uppercase tracking-widest text-xs text-white">Phát tín hiệu</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="auth-modal" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 hidden p-6 backdrop-blur-2xl">
+        <div class="glass p-10 rounded-[3rem] w-full max-w-sm border-white/10 animate-fade-in text-center">
+            <button onclick="closeModal('auth-modal')" class="absolute top-6 right-8 text-gray-500"><i class="fas fa-times"></i></button>
+            <div class="flex justify-center gap-8 mb-8">
+                <button id="auth-tab-login" onclick="switchAuthMode('login')" class="pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-sky-500 text-sky-400">Đăng nhập</button>
+                <button id="auth-tab-register" onclick="switchAuthMode('register')" class="pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-transparent text-gray-500">Đăng ký</button>
+            </div>
+            <div id="avatar-selection" class="hidden mb-6 grid grid-cols-4 gap-2"></div>
+            <div class="space-y-4">
+                <input id="auth-email" type="email" placeholder="Email..." class="w-full glass bg-white/5 border-white/10 rounded-xl p-4 text-white text-sm outline-none">
+                <input id="auth-password" type="password" placeholder="Mật khẩu..." class="w-full glass bg-white/5 border-white/10 rounded-xl p-4 text-white text-sm outline-none">
+                <div id="auth-error" class="text-[9px] text-red-400 uppercase font-bold min-h-[14px]"></div>
+                <button onclick="handleAuth()" class="btn-nova w-full py-4 rounded-xl font-black uppercase tracking-widest text-xs text-white">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDxrgkmdEUg7ltvj4L0LcPUIbX5EHAEWHw",
+            authDomain: "tech-11611.firebaseapp.com",
+            projectId: "tech-11611",
+            storageBucket: "tech-11611.firebasestorage.app",
+            messagingSenderId: "382564386661",
+            appId: "1:382564386661:web:ea499c14c8a3bc6f98c38c"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let currentUserData = null;
+        let currentFilter = 'new';
+        let authMode = 'login';
+        let selectedAvatar = 'adventurer';
+        const AVATARS = ['adventurer', 'bottts', 'fun-emoji', 'lorelei'];
+
+        function createStars() {
+            const universe = document.getElementById('universe');
+            for(let i=0; i<60; i++) {
+                const s = document.createElement('div');
+                s.className = 'star';
+                s.style.left = Math.random()*100 + '%';
+                s.style.top = Math.random()*100 + '%';
+                s.style.width = s.style.height = (Math.random()*2+1)+'px';
+                s.style.opacity = Math.random();
+                universe.appendChild(s);
+            }
+        }
+
+        async function handleAuth() {
+            const email = document.getElementById('auth-email').value.trim();
+            const pass = document.getElementById('auth-password').value.trim();
+            const errorDiv = document.getElementById('auth-error');
+            try {
+                if(authMode === 'register') {
+                    const res = await auth.createUserWithEmailAndPassword(email, pass);
+                    await db.collection("users").doc(res.user.uid).set({ email, avatar: selectedAvatar, exp: 0 });
+                } else {
+                    await auth.signInWithEmailAndPassword(email, pass);
+                }
+                closeModal('auth-modal');
+            } catch (err) { errorDiv.innerText = err.message; }
+        }
+
+        function updateHeaderAuth() {
+            const area = document.getElementById('auth-area');
+            if(currentUserData) {
+                area.innerHTML = `
+                    <div class="flex items-center gap-3 glass py-1.5 px-3 rounded-2xl border-white/10">
+                        <img src="https://api.dicebear.com/7.x/${currentUserData.avatar}/svg?seed=${encodeURIComponent(currentUserData.email)}" class="w-8 h-8 rounded-xl bg-slate-900 border border-white/10">
+                        <span class="text-[10px] font-black uppercase text-sky-400">${currentUserData.email.split('@')[0]}</span>
+                        <button onclick="auth.signOut()" class="text-gray-500 hover:text-red-400"><i class="fas fa-power-off text-[9px]"></i></button>
+                    </div>`;
+            } else {
+                area.innerHTML = `<button onclick="openModal('auth-modal')" class="text-[9px] font-black uppercase text-sky-400">Tham gia</button>`;
+            }
+        }
+
+        async function submitPost() {
+            const title = document.getElementById('post-title').value.trim();
+            const content = document.getElementById('post-content').value.trim();
+            const image = document.getElementById('post-image').value.trim();
+            if(!title || !content || !currentUserData) return;
+
+            await db.collection("posts").add({
+                title, content, image,
+                authorEmail: currentUserData.email,
+                authorId: currentUserData.uid,
+                avatar: currentUserData.avatar,
+                likes: 0, likedBy: [], comments: [],
+                timestamp: Date.now(),
+                date: new Date().toLocaleString('vi-VN')
+            });
+            closeModal('post-modal');
+            document.getElementById('post-title').value = '';
+            document.getElementById('post-content').value = '';
+            document.getElementById('post-image').value = '';
+        }
+
+        // --- HÀM THẢ TIM ĐÃ ĐƯỢC FIX LẠI HOÀN TOÀN ---
+        async function toggleLike(postId) {
+            if(!currentUserData) return openModal('auth-modal');
+            
+            const postRef = db.collection("posts").doc(postId);
+            const uid = currentUserData.uid;
+
+            // Sử dụng Transaction để đảm bảo tính chính xác tuyệt đối
+            return db.runTransaction(async (transaction) => {
+                const postDoc = await transaction.get(postRef);
+                if (!postDoc.exists) return;
+
+                const likedBy = postDoc.data().likedBy || [];
+                const isLiked = likedBy.includes(uid);
+
+                if (isLiked) {
+                    transaction.update(postRef, {
+                        likedBy: firebase.firestore.FieldValue.arrayRemove(uid),
+                        likes: firebase.firestore.FieldValue.increment(-1)
+                    });
+                } else {
+                    transaction.update(postRef, {
+                        likedBy: firebase.firestore.FieldValue.arrayUnion(uid),
+                        likes: firebase.firestore.FieldValue.increment(1)
+                    });
+                }
+            });
+        }
+
+        async function submitComment(postId) {
+            if(!currentUserData) return openModal('auth-modal');
+            const input = document.getElementById(`comment-input-${postId}`);
+            const text = input.value.trim();
+            if(!text) return;
+
+            await db.collection("posts").doc(postId).update({
+                comments: firebase.firestore.FieldValue.arrayUnion({
+                    author: currentUserData.email.split('@')[0],
+                    avatar: currentUserData.avatar,
+                    text: text,
+                    timestamp: Date.now()
+                })
+            });
+            input.value = '';
+        }
+
+        function listenToPosts() {
+            let query = db.collection("posts");
+            if(currentFilter === 'trending') query = query.orderBy("likes", "desc");
+            else query = query.orderBy("timestamp", "desc");
+
+            query.onSnapshot(snapshot => {
+                const posts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                const feed = document.getElementById('posts-feed');
+                
+                feed.innerHTML = posts.map(p => {
+                    const likedBy = p.likedBy || [];
+                    const isLiked = currentUserData && likedBy.includes(currentUserData.uid);
+                    
+                    return `
+                    <div class="post-card glass p-8 rounded-[3rem] border-white/5 animate-fade-in shadow-2xl">
+                        <div class="flex items-center gap-3 mb-6">
+                            <img src="https://api.dicebear.com/7.x/${p.avatar}/svg?seed=${encodeURIComponent(p.authorEmail)}" class="w-10 h-10 rounded-xl bg-slate-900 border border-white/10 p-1">
+                            <div>
+                                <h4 class="font-black text-white text-xs italic uppercase tracking-tighter">${p.authorEmail.split('@')[0]}</h4>
+                                <p class="text-[8px] text-gray-500 font-bold uppercase">${p.date}</p>
+                            </div>
+                        </div>
+                        <h3 class="text-xl font-black text-white mb-3">${p.title}</h3>
+                        <p class="text-gray-400 text-xs md:text-sm mb-6 leading-relaxed">${p.content}</p>
+                        ${p.image ? `<img src="${p.image}" class="w-full rounded-2xl mb-6 max-h-[400px] object-contain bg-black/20">` : ''}
+                        
+                        <div class="flex items-center gap-6 pt-5 border-t border-white/5">
+                            <button onclick="toggleLike('${p.id}')" class="flex items-center gap-2 transition-transform active:scale-90 ${isLiked ? 'text-pink-500' : 'text-gray-500 hover:text-white'}">
+                                <i class="${isLiked ? 'fas' : 'far'} fa-heart text-lg"></i>
+                                <span class="text-[10px] font-black">${p.likes || 0}</span>
+                            </button>
+
+                            <button onclick="document.getElementById('comment-box-${p.id}').classList.toggle('hidden')" class="flex items-center gap-2 text-gray-500 hover:text-white">
+                                <i class="far fa-comment text-lg"></i>
+                                <span class="text-[10px] font-black">${p.comments?.length || 0}</span>
+                            </button>
+                        </div>
+
+                        <div id="comment-box-${p.id}" class="mt-6 hidden space-y-4 pt-4 border-t border-white/5">
+                            <div class="space-y-3">
+                                ${(p.comments || []).map(c => `
+                                    <div class="flex gap-2">
+                                        <img src="https://api.dicebear.com/7.x/${c.avatar}/svg?seed=${c.author}" class="w-5 h-5 rounded-md bg-slate-900 border border-white/5">
+                                        <div class="flex-1">
+                                            <p class="text-[9px] font-black text-sky-400 uppercase italic">${c.author}</p>
+                                            <p class="text-[11px] text-gray-300">${c.text}</p>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="flex gap-2 mt-4">
+                                <input id="comment-input-${p.id}" type="text" placeholder="Bình luận..." class="flex-1 glass bg-white/5 border-white/10 rounded-xl px-4 py-2 text-[11px] text-white outline-none focus:border-sky-500">
+                                <button onclick="submitComment('${p.id}')" class="text-sky-400 px-2"><i class="fas fa-paper-plane"></i></button>
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+            });
+        }
+
+        function switchAuthMode(mode) {
+            authMode = mode;
+            document.getElementById('auth-tab-login').className = mode === 'login' ? "pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-sky-500 text-sky-400" : "pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-transparent text-gray-500";
+            document.getElementById('auth-tab-register').className = mode === 'register' ? "pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-sky-500 text-sky-400" : "pb-2 text-[10px] font-black uppercase tracking-widest border-b-2 border-transparent text-gray-500";
+            document.getElementById('avatar-selection').classList.toggle('hidden', mode === 'login');
+            if(mode === 'register') renderAvatarList();
+        }
+
+        function renderAvatarList() {
+            const list = document.getElementById('avatar-selection');
+            list.innerHTML = AVATARS.map(av => `
+                <img src="https://api.dicebear.com/7.x/${av}/svg?seed=Nova" class="avatar-option w-full rounded-lg bg-slate-800 p-1 ${selectedAvatar === av ? 'selected' : ''}" onclick="selectedAvatar='${av}';renderAvatarList()">
+            `).join('');
+        }
+
+        function setFilter(f) { currentFilter = f; document.getElementById('filter-new').classList.toggle('tab-active', f==='new'); document.getElementById('filter-trending').classList.toggle('tab-active', f==='trending'); listenToPosts(); }
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function handleCreatePostClick() { if(!currentUserData) openModal('auth-modal'); else openModal('post-modal'); }
+
+        window.onload = () => {
+            createStars();
+            auth.onAuthStateChanged(async user => {
+                if(user) {
+                    const doc = await db.collection("users").doc(user.uid).get();
+                    currentUserData = { uid: user.uid, ...doc.data() };
+                } else {
+                    currentUserData = null;
+                }
+                updateHeaderAuth();
+                listenToPosts();
+            });
+        };
+    </script>
+</body>
+</html>
